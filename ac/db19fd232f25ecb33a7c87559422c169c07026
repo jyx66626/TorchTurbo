@@ -1,0 +1,14 @@
+src/torchturbo/ops/providers/npu/kda.py
+  h_5b1674618f0d37 5,11,17-19,358-448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "acdb19fd232f25ecb33a7c87559422c169c07026",
+  "prompts": {},
+  "humans": {
+    "h_5b1674618f0d37": {
+      "author": "jyx66626 <jyx66626@gmail.com>"
+    }
+  }
+}
