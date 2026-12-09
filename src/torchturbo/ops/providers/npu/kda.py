@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import os
 from itertools import pairwise
 from typing import Any
 
 import torch
 
+from torchturbo.logging import get_logger
 from torchturbo.runtime import TurboDevice
 from torchturbo.utils.functools import cache
 
 from ...base import OpImpl, OpImplKind
 from ...registry import register_op
+from ..native.kda import FlaKDA
+
+logger = get_logger(__name__)
 
 
 def _chunk_indices(cu_seqlens):
@@ -345,6 +350,97 @@ class AscendCKDA(OpImpl):
             output_final_state=output_final_state,
             use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel,
             use_beta_sigmoid_in_kernel=use_beta_sigmoid_in_kernel,
+            use_gate_in_kernel=use_gate_in_kernel,
+            safe_gate=safe_gate,
+            lower_bound=lower_bound,
+            cu_seqlens=cu_seqlens,
+        )
+
+
+@register_op(
+    op_name="kda",
+    impl_name="fla_kda_fused",
+    kind=OpImplKind.CUSTOM,
+    priority=50,
+    devices=(TurboDevice.NPU,),
+)
+class FlaKDAFused(FlaKDA):
+    """Packed ChunkKDA running the fused single-kernel forward and backward.
+
+    Requires FLA_KDA_ENABLE_PACKED_OPT=1 in the launcher environment. Without it the
+    implementation reports itself unavailable, so an explicit selection fails during
+    dispatcher construction instead of quietly running the multi-kernel path.
+
+    Models pass raw beta logits together with use_beta_sigmoid_in_kernel=True, which
+    is what the AscendC operator expects. The fused kernel needs beta already
+    activated, so the sigmoid is applied here and the flag is flipped. Applying it in
+    the provider keeps both the model attention code and the default AscendC
+    implementation untouched.
+
+    Selection is opt-in: priority 50 keeps AscendC (100) as the automatic choice, so
+    the fused kernel runs only when OpsConfig.overrides or impl= selects it.
+    """
+
+    def available(self) -> bool:
+        if os.environ.get("FLA_KDA_ENABLE_PACKED_OPT") != "1":
+            logger.warning_rank0(
+                "fla_kda_fused unavailable: set FLA_KDA_ENABLE_PACKED_OPT=1 in the launcher"
+            )
+            return False
+        return super().available()
+
+    def __call__(
+        self,
+        q: torch.Tensor,
+        k: torch.Tensor,
+        v: torch.Tensor,
+        g: torch.Tensor,
+        beta: torch.Tensor,
+        *,
+        A_log: torch.Tensor | None = None,
+        dt_bias: torch.Tensor | None = None,
+        scale: float | None = None,
+        initial_state: torch.Tensor | None = None,
+        output_final_state: bool = False,
+        use_qk_l2norm_in_kernel: bool = False,
+        use_beta_sigmoid_in_kernel: bool = True,
+        use_gate_in_kernel: bool = False,
+        safe_gate: bool = False,
+        lower_bound: float | None = None,
+        cu_seqlens: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        # The fused kernel computes the gate decay internally and its eligibility
+        # check rejects unbounded gates. Both values come from the model config
+        # (kda_safe_gate / kda_lower_bound), so a mismatch means this run was
+        # configured for a different operator than the fused one.
+        if not use_gate_in_kernel:
+            raise NotImplementedError("fla_kda_fused requires use_gate_in_kernel=True")
+        if not safe_gate:
+            raise NotImplementedError(
+                "fla_kda_fused requires safe_gate=True; set kda_safe_gate=true in the model config"
+            )
+        if lower_bound is None or not -5.0 <= lower_bound < 0.0:
+            raise NotImplementedError(
+                f"fla_kda_fused requires -5 <= lower_bound < 0, got {lower_bound!r}; "
+                "set kda_lower_bound=-5.0 in the model config"
+            )
+
+        if use_beta_sigmoid_in_kernel:
+            beta = torch.sigmoid(beta.float())
+
+        return super().__call__(
+            q,
+            k,
+            v,
+            g,
+            beta,
+            A_log=A_log,
+            dt_bias=dt_bias,
+            scale=scale,
+            initial_state=initial_state,
+            output_final_state=output_final_state,
+            use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel,
+            use_beta_sigmoid_in_kernel=False,
             use_gate_in_kernel=use_gate_in_kernel,
             safe_gate=safe_gate,
             lower_bound=lower_bound,
