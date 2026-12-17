@@ -1,4 +1,4 @@
-"""CLI entry point for running TorchTurbo integration test suites."""
+"""CLI entry point for running TorchTurbo integration test suites or individual cases."""
 
 from __future__ import annotations
 
@@ -12,43 +12,57 @@ for _path_entry in (str(_REPO_ROOT / "src"), str(_REPO_ROOT)):
         sys.path.insert(0, _path_entry)
 
 from tests.integration_tests.test_suite.test_suite import (
+    get_test_case,
     get_test_suite,
+    list_case_names,
     list_suite_names,
 )
 from tests.integration_tests.test_suite.workflow import IntegrationTestWorkflow
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse command-line arguments for selecting and running an integration suite."""
+    """Parse command-line arguments for selecting either a suite or a single case."""
     parser = argparse.ArgumentParser(
-        description="Run end-to-end TorchTurbo integration test suites."
+        description="Run end-to-end TorchTurbo integration tests."
     )
-    parser.add_argument(
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument(
         "--suite",
-        default="default_suite",
         choices=list_suite_names(),
-        help="Name of a registered TestSuite in test_suite/test_suite.py (default: %(default)s).",
+        help="Run all cases in a registered TestSuite for --platform.",
+    )
+    target.add_argument(
+        "--case",
+        choices=list_case_names(),
+        help="Run a single registered TestCase directly (mutually exclusive with --suite).",
     )
     parser.add_argument(
         "--platform",
-        required=True,
         choices=("cpu", "npu"),
-        help="Target hardware platform for this test run.",
-    )
-    parser.add_argument(
-        "--case",
         default=None,
-        help="Optional single TestCase name within the selected suite.",
+        help="Target hardware platform (required with --suite; optional check with --case).",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.suite is not None and args.platform is None:
+        parser.error("--platform is required when specifying --suite")
+    return args
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Load the requested ``TestSuite`` and execute it through ``IntegrationTestWorkflow``."""
+    """Execute the requested ``TestSuite`` or single ``TestCase``."""
     args = parse_args(argv)
-    suite = get_test_suite(args.suite)
     workflow = IntegrationTestWorkflow()
-    workflow.run_suite(suite=suite, platform=args.platform, case_name=args.case)
+    if args.suite is not None:
+        suite = get_test_suite(args.suite)
+        workflow.run_suite(suite=suite, platform=args.platform)
+        return
+
+    case = get_test_case(args.case)
+    if args.platform is not None and case.platform != args.platform:
+        raise ValueError(
+            f"Case {case.name!r} targets platform={case.platform!r}, not {args.platform!r}"
+        )
+    workflow.run_case(case)
 
 
 if __name__ == "__main__":

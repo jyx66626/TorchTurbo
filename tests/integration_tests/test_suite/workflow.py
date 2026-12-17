@@ -106,33 +106,28 @@ class IntegrationTestWorkflow:
         self,
         suite: TestSuite,
         platform: str,
-        case_name: str | None = None,
     ) -> list[Path]:
         """Run all matching cases in ``suite`` for ``platform``.
 
         Args:
             suite: Test suite instance to run.
             platform: Target hardware platform (``"cpu"`` or ``"npu"``).
-            case_name: Optional single case name within ``suite`` to filter by.
 
         Returns:
             List of run directories generated for the executed cases.
         """
-        selected_cases = suite.select_cases(platform=platform, case_name=case_name)
+        selected_cases = suite.select_cases(platform=platform)
         print(
             f"Running suite {suite.name!r} ({len(selected_cases)} case(s), platform={platform})",
             flush=True,
         )
-        run_dirs: list[Path] = []
-        for case in selected_cases:
-            print(f"\n===== {case.descr} ({case.name}) =====", flush=True)
-            run_dirs.append(self.run_case(case))
-        return run_dirs
+        return [self.run_case(case) for case in selected_cases]
 
     def run_case(self, case: TestCase) -> Path:
         """Execute a single ``TestCase`` in an isolated output directory."""
         import yaml
 
+        print(f"\n===== {case.descr} ({case.name}) =====", flush=True)
         case_dir = INTEGRATION_ROOT / "test_cases" / case.path
         config_path = case_dir / "config.yaml"
         golden_path = case_dir / f"golden_values_{case.platform}.json"
@@ -223,25 +218,20 @@ class IntegrationTestWorkflow:
         if not train_args.get("dataset"):
             raise ValueError(f"{config_path}: TRAIN_ARGS.dataset is required")
 
-        explicit_model = train_args.get(model_key) or train_args.get("model")
-        if case.test_type == "regular":
-            if explicit_model:
-                raise ValueError(
-                    f"{config_path}: test_type={case.test_type!r} generates an initial "
-                    "checkpoint and requires the model path to be unset"
-                )
+        configured_model = train_args.get(model_key)
+        if case.test_type == "frozen-start" and not configured_model:
+            raise ValueError(
+                f"{config_path}: test_type='frozen-start' requires TRAIN_ARGS.{model_key}"
+            )
+        if not configured_model:
             if not train_args.get("tokenizer"):
                 raise ValueError(
-                    f"{config_path}: TRAIN_ARGS.tokenizer is required for checkpoint generation"
+                    f"{config_path}: TRAIN_ARGS.tokenizer is required when model path is unset"
                 )
             if train_args.get("seed") is None:
                 raise ValueError(
-                    f"{config_path}: TRAIN_ARGS.seed is required for deterministic initialization"
+                    f"{config_path}: TRAIN_ARGS.seed is required when model path is unset"
                 )
-        elif not train_args.get(model_key):
-            raise ValueError(
-                f"{config_path}: test_type={case.test_type!r} requires TRAIN_ARGS.{model_key}"
-            )
 
         if case.compare and not config.update_golden and not golden_path.is_file():
             raise FileNotFoundError(
@@ -282,8 +272,9 @@ class IntegrationTestWorkflow:
         """Validate an existing checkpoint directory or generate a fresh CPU checkpoint."""
         from transformers import AutoTokenizer
 
-        if case.test_type != "regular":
-            model_path = self._resolve_path(config.train_args[model_key])
+        configured_model = config.train_args.get(model_key)
+        if configured_model:
+            model_path = self._resolve_path(configured_model)
             for required_file in ("config.json", INDEX_FILENAME):
                 if not (model_path / required_file).is_file():
                     raise ValueError(

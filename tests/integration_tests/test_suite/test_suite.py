@@ -29,16 +29,10 @@ class TestSuite:
     name: str
     cases: list[TestCase]
 
-    def select_cases(
-        self,
-        platform: str,
-        case_name: str | None = None,
-    ) -> list[TestCase]:
-        """Select cases from this suite matching ``platform`` and optional ``case_name``."""
+    def select_cases(self, platform: str) -> list[TestCase]:
+        """Select cases from this suite matching ``platform``."""
         selected: list[TestCase] = []
         for case in self.cases:
-            if case_name is not None and case.name != case_name:
-                continue
             if case.platform != platform:
                 print(
                     f"Skip {case.name}: case platform is {case.platform}, "
@@ -69,10 +63,29 @@ def get_test_suite(name: str) -> TestSuite:
     return _SUITE_REGISTRY[name]
 
 
+def list_case_names() -> list[str]:
+    """Return sorted names of all unique test cases across registered suites."""
+    names = {
+        case.name
+        for suite in _SUITE_REGISTRY.values()
+        for case in suite.cases
+    }
+    return sorted(names)
+
+
+def get_test_case(name: str) -> TestCase:
+    """Return the first registered ``TestCase`` matching ``name``."""
+    for suite in _SUITE_REGISTRY.values():
+        for case in suite.cases:
+            if case.name == name:
+                return case
+    raise KeyError(name)
+
+
 DEFAULT_SUITE_CASES: list[TestCase] = [
     TestCase(
         name="bailing_v3_sft_16npu",
-        descr="Bailing V3 tiny SFT on 16 NPUs",
+        descr="Bailing V3 tiny pretrained SFT on 16 NPUs",
         path="bailing_v3/sft_16npu",
         framework="swift",
         mode="train",
@@ -86,7 +99,7 @@ DEFAULT_SUITE_CASES: list[TestCase] = [
     ),
     TestCase(
         name="qwen3_5_moe_sft_2npu",
-        descr="Qwen3.5-MoE SFT on 2 NPUs",
+        descr="Qwen3.5-MoE VL-template SFT on 2 NPUs",
         path="qwen3_5_moe/sft_2npu",
         framework="llamafactory",
         mode="train",
@@ -100,7 +113,7 @@ DEFAULT_SUITE_CASES: list[TestCase] = [
     ),
     TestCase(
         name="qwen3_5_moe_sft_2cpu",
-        descr="Qwen3.5-MoE SFT on 2 CPU ranks",
+        descr="Qwen3.5-MoE VL-template SFT on 2 CPU ranks",
         path="qwen3_5_moe/sft_2cpu",
         framework="swift",
         mode="train",
