@@ -21,7 +21,7 @@ class CheckpointGenerator:
         self,
         model_args: dict[str, Any],
         tokenizer_dir: Path,
-        engine_config: dict[str, Any],
+        engine_config_path: Path,
         output_dir: Path,
         seed: int,
     ) -> Path:
@@ -30,22 +30,23 @@ class CheckpointGenerator:
         Args:
             model_args: Model architecture parameters from ``MODEL_ARGS``.
             tokenizer_dir: Directory containing tokenizer and processor asset files.
-            engine_config: Engine configuration dictionary from ``ENGINE_CONFIG``.
+            engine_config_path: Path to the ``tt_config.yaml`` file consumed by training.
             output_dir: Directory where weights, index, config, and tokenizer are written.
             seed: Random seed for deterministic parameter initialization.
 
         Returns:
             Path to ``output_dir``.
         """
-        from torchturbo.engine.config import EngineConfig
+        from torchturbo.engine.args import TorchTurboArgs
+        from torchturbo.engine.config import build_from_args
 
         if "model_type" not in model_args:
             raise ValueError("MODEL_ARGS.model_type is required for checkpoint generation")
 
         model_cls = self._resolve_model_class(model_args["model_type"])
         config = self._build_model_config(model_cls.config_class, model_args, tokenizer_dir)
-        parsed_engine_config = EngineConfig.from_dict(engine_config)
-        model = self._init_cpu_model(model_cls, config, parsed_engine_config, seed)
+        engine_config = build_from_args(TorchTurboArgs(config_path=str(engine_config_path)))
+        model = self._init_cpu_model(model_cls, config, engine_config, seed)
         self._save_hf_checkpoint(model, tokenizer_dir, output_dir)
 
         num_params = sum(param.numel() for param in model.parameters())

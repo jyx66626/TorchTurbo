@@ -151,7 +151,9 @@ class IntegrationTestWorkflow:
             encoding="utf-8",
         )
 
-        model_path = self._prepare_model(case, config, model_key, run_dir)
+        model_path = self._prepare_model(
+            case, config, model_key, run_dir, engine_config_path
+        )
 
         train_args = dict(config.train_args)
         train_args.pop("tokenizer", None)
@@ -268,6 +270,7 @@ class IntegrationTestWorkflow:
         config: CaseConfig,
         model_key: str,
         run_dir: Path,
+        engine_config_path: Path,
     ) -> Path:
         """Validate an existing checkpoint directory or generate a fresh CPU checkpoint."""
         from transformers import AutoTokenizer
@@ -291,7 +294,7 @@ class IntegrationTestWorkflow:
         return self.checkpoint_generator.generate(
             model_args=config.model_args,
             tokenizer_dir=tokenizer_dir,
-            engine_config=config.engine_config,
+            engine_config_path=engine_config_path,
             output_dir=run_dir / "initial_checkpoint",
             seed=int(config.train_args["seed"]),
         )
