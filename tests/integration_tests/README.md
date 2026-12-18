@@ -7,12 +7,10 @@
 ```text
 tests/integration_tests/
 ├── run_test.py                     # Python 命令行入口
-├── test_suite/
-│   ├── test_suite.py               # TestCase、TestSuite、用例列表
-│   └── workflow.py                 # IntegrationTestWorkflow（完整测试工作流）
-├── scripts/
-│   ├── checkpoint_generator.py     # 在 CPU 上确定性生成小模型权重
-│   └── metrics_comparer.py         # Metrics指标提取与对比
+├── suites.py                       # TestCase/TestSuite 定义、TestCaseCatalog 用例仓库与套件注册
+├── workflow.py                     # IntegrationTestWorkflow（完整测试工作流）
+├── checkpoint_generator.py         # 在 CPU 上确定性生成小模型权重
+├── metrics_comparer.py             # Metrics 指标提取与对比
 ├── assets/
 │   ├── tokenizer/                  # 供小模型使用的 tokenizer、processor 等配置
 │   └── sft_test/                   # 供小模型使用的数据集
@@ -21,7 +19,7 @@ tests/integration_tests/
     └── golden_values_<platform>.json
 ```
 
-运行流程：`run_test.py` 根据命令行参数加载指定的 `TestSuite`（`--suite`）或单个 `TestCase`（`--case`），交由 `test_suite/workflow.py` 中的 `IntegrationTestWorkflow` 执行。对于每个用例，工作流通过 `CaseConfig` 读取 `test_cases/<path>/config.yaml`；当 `TRAIN_ARGS` 中未配置模型路径时，调用 `CheckpointGenerator` 在 CPU 上确定性生成初始模型权重；随后通过 `torch.distributed.run` 拉起对应训练框架；训练完成后在进程内直接调用 `MetricsComparer.compare_run(...)` 从本次 TensorBoard 日志提取逐步 `loss` 与 `grad_norm`，与黄金基线对比或按配置更新基线。
+运行流程：`run_test.py` 加载 `suites.py` 中注册的测试套件，根据 `--suite` 和 `--platform` 取出目标 `TestSuite`，交由 `workflow.py` 中的 `IntegrationTestWorkflow.run_suite(...)` 执行。对于套件中匹配目标平台的每个用例，工作流通过 `CaseConfig` 读取 `test_cases/<path>/config.yaml`；当 `TRAIN_ARGS` 中未配置模型路径时，调用 `CheckpointGenerator`（`checkpoint_generator.py`）在 CPU 上确定性生成初始模型权重；随后通过 `torch.distributed.run` 拉起对应训练框架；训练完成后在进程内直接调用 `MetricsComparer.compare_run(...)`（`metrics_comparer.py`）从本次 TensorBoard 日志提取逐步 `loss` 与 `grad_norm`，与黄金基线对比或按配置更新基线。
 
 ## 数值验证
 
@@ -49,12 +47,12 @@ abs(actual - golden) <= atol + rtol * abs(golden)
 - `atol`：绝对容差，允许固定大小的误差，主要用于基准值接近 0 的情况。
 - `rtol`：相对容差，`0.001` 表示 0.1%，`0.1` 表示 10%。
 
-例如当 `golden=2`、`atol=1e-5`、`rtol=0.1` 时，允许的最大绝对误差为 `0.20001`。容差通过 `test_suite/test_suite.py` 中 `TestCase.metrics` 的 `Metrics` 与 `MetricTolerance` 配置。
+例如当 `golden=2`、`atol=1e-5`、`rtol=0.1` 时，允许的最大绝对误差为 `0.20001`。容差通过 `suites.py` 中 `TestCase.metrics` 的 `Metrics` 与 `MetricTolerance` 配置。
 CPU 场景要求逐步精确一致（`atol=0.0, rtol=0.0`）；NPU 场景采用近似容差对比。
 
 ## 小模型生成
 
-为了快速端到端验证新特性或 PR，可以使用随机初始化的小模型：当 `TRAIN_ARGS` 中未配置模型路径且配置了 `MODEL_ARGS` 时，`CheckpointGenerator`（`scripts/checkpoint_generator.py`）从 TorchTurbo 注册表获取对应模型类，将词表大小与特殊 token ID 和本地 tokenizer 对齐，在 CPU 上按配置结构初始化模型，并保存为未分片的 Hugging Face 格式权重（含 `model.safetensors.index.json`）。初始化使用 `TRAIN_ARGS.seed`，在模型配置、随机种子和依赖环境固定的前提下，每次都会确定性地生成完全一致的初始权重。
+为了快速端到端验证新特性或 PR，可以使用随机初始化的小模型：当 `TRAIN_ARGS` 中未配置模型路径且配置了 `MODEL_ARGS` 时，`CheckpointGenerator`（`checkpoint_generator.py`）从 TorchTurbo 注册表获取对应模型类，将词表大小与特殊 token ID 和本地 tokenizer 对齐，在 CPU 上按配置结构初始化模型，并保存为未分片的 Hugging Face 格式权重（含 `model.safetensors.index.json`）。初始化使用 `TRAIN_ARGS.seed`，在模型配置、随机种子和依赖环境固定的前提下，每次都会确定性地生成完全一致的初始权重。
 
 `CheckpointGenerator._init_cpu_model` 的核心初始化逻辑如下：
 ```python
@@ -135,15 +133,28 @@ ENV_VARS:
 | `ENV_VARS` | 传给训练子进程的环境变量 |
 | `UPDATE_GOLDEN` | 是否使用本次成功运行的结果更新黄金基线 |
 
-### test_suite/test_suite.py
+### suites.py
 
-`test_suite/test_suite.py` 定义了 `TestCase`、`TestSuite` 和套件注册表。不同的测试套件（如默认套件、nightly、weekly 等）都在该文件中通过用例列表 + `register_suite(TestSuite(name=..., cases=...))` 注册：
+`suites.py` 集中维护 `TestCase` / `TestSuite` 定义与注册表：所有可复用用例统一收口在 `TestCaseCatalog` 类中，不同测试套件通过大写列表组合所需用例并调用 `register_suite(...)` 注册：
 
 ```python
-DEFAULT_SUITE_CASES: list[TestCase] = [
-    TestCase(
-        name="qwen3_5_moe_sft_2npu",
-        descr="Qwen3.5-MoE VL-template SFT on 2 NPUs",
+class TestCaseCatalog:
+    """Central catalog of reusable integration test cases."""
+
+    BAILING_V3_SFT_16NPU = TestCase(
+        path="bailing_v3/sft_16npu",
+        framework="swift",
+        mode="train",
+        test_type="frozen-start",
+        platform="npu",
+        compare=True,
+        metrics=Metrics(
+            loss=MetricTolerance(atol=1.0e-5, rtol=1.0e-3),
+            grad_norm=MetricTolerance(atol=1.0e-5, rtol=0.1),
+        ),
+    )
+
+    QWEN3_5_MOE_SFT_2NPU = TestCase(
         path="qwen3_5_moe/sft_2npu",
         framework="llamafactory",
         mode="train",
@@ -154,25 +165,20 @@ DEFAULT_SUITE_CASES: list[TestCase] = [
             loss=MetricTolerance(atol=1.0e-5, rtol=1.0e-3),
             grad_norm=MetricTolerance(atol=1.0e-5, rtol=1.0e-3),
         ),
-    ),
-    TestCase(
-        name="qwen3_5_moe_sft_2cpu",
-        descr="Qwen3.5-MoE VL-template SFT on 2 CPU ranks",
-        path="qwen3_5_moe/sft_2cpu",
-        framework="swift",
-        mode="train",
-        test_type="regular",
-        platform="cpu",
-        compare=True,
-        metrics=Metrics(
-            loss=MetricTolerance(atol=0.0, rtol=0.0),
-            grad_norm=MetricTolerance(atol=0.0, rtol=0.0),
-        ),
-    ),
-    # ...
+    )
+
+
+DEFAULT_SUITE: list[TestCase] = [
+    TestCaseCatalog.BAILING_V3_SFT_16NPU,
+    TestCaseCatalog.QWEN3_5_MOE_SFT_2NPU,
 ]
 
-register_suite(TestSuite(name="default_suite", cases=DEFAULT_SUITE_CASES))
+register_suite(
+    TestSuite(
+        name="default_suite",
+        cases=DEFAULT_SUITE,
+    )
+)
 ```
 
 `TestSuite` 字段说明：
@@ -186,9 +192,7 @@ register_suite(TestSuite(name="default_suite", cases=DEFAULT_SUITE_CASES))
 
 | 字段 | 说明 |
 | --- | --- |
-| `name` | 用例唯一名称，供命令行 `--case` 单独运行 |
-| `descr` | 运行时打印的简要描述 |
-| `path` | 用例在 `test_cases/` 下的相对目录（如 `qwen3_5_moe/sft_2npu`） |
+| `path` | 用例在 `test_cases/` 下的相对目录（如 `qwen3_5_moe/sft_2npu`），同时用于日志标识与输出目录命名 |
 | `framework` | 训练框架（`swift` 或 `llamafactory`） |
 | `mode` | 执行模式（当前支持 `train`） |
 | `test_type` | 测试类型（如 `regular`、`frozen-start`，详见下节） |
@@ -196,15 +200,15 @@ register_suite(TestSuite(name="default_suite", cases=DEFAULT_SUITE_CASES))
 | `compare` | 是否执行黄金基线数值对比 |
 | `metrics` | 对比指标配置（`Metrics` + `MetricTolerance(atol, rtol)`） |
 
-新增用例时，在 `test_cases/` 下创建对应目录与 `config.yaml`，再向 `test_suite/test_suite.py` 中对应套件的用例列表追加一条 `TestCase` 即可。
+新增用例时，在 `test_cases/` 下创建对应目录与 `config.yaml`，在 `suites.py` 的 `TestCaseCatalog` 中新增一条 `TestCase` 定义，再将其加入对应的套件列表并注册即可。
 
 ### 现有三个用例
 
-| 用例名（`name`） | 目录（`test_cases/<path>`） | 初始模型与数据 | 训练配置 |
+| 用例（`TestCaseCatalog`） | 目录（`test_cases/<path>`） | 初始模型与数据 | 训练配置 |
 | --- | --- | --- | --- |
-| `qwen3_5_moe_sft_2cpu` | `qwen3_5_moe/sft_2cpu` | 自建小 Qwen 模型；`assets` 内置精简数据集 | Swift，2 进程 CPU，fp32，10 steps |
-| `qwen3_5_moe_sft_2npu` | `qwen3_5_moe/sft_2npu` | 自建小 Qwen 模型；`assets` 内置精简数据集 | LLaMA-Factory，2 卡 NPU，bf16，10 steps |
-| `bailing_v3_sft_16npu` | `bailing_v3/sft_16npu` | 真实 Bailing tiny 模型；真实科学数据集 | Swift，单机 16 卡 NPU，bf16，10 steps |
+| `QWEN3_5_MOE_SFT_2CPU` | `qwen3_5_moe/sft_2cpu` | 自建小 Qwen 模型；`assets` 内置精简数据集 | Swift，2 进程 CPU，fp32，10 steps |
+| `QWEN3_5_MOE_SFT_2NPU` | `qwen3_5_moe/sft_2npu` | 自建小 Qwen 模型；`assets` 内置精简数据集 | LLaMA-Factory，2 卡 NPU，bf16，10 steps |
+| `BAILING_V3_SFT_16NPU` | `bailing_v3/sft_16npu` | 真实 Bailing tiny 模型；真实科学数据集 | Swift，单机 16 卡 NPU，bf16，10 steps |
 
 ## 测试模式
 
@@ -223,39 +227,29 @@ register_suite(TestSuite(name="default_suite", cases=DEFAULT_SUITE_CASES))
 
 ## 运行测试
 
-以下命令均在 **TorchTurbo 仓库根目录** 下直接执行（无需额外的 `.sh` 包装脚本或手动设置 `PYTHONPATH`）。按套件运行时指定 `--suite` 和 `--platform`；按单个用例调试时直接指定 `--case` 即可。
+以下命令均在 **TorchTurbo 仓库根目录** 下直接执行（无需额外的 `.sh` 包装脚本或手动设置 `PYTHONPATH`），统一以测试套件（`--suite`）作为入口：
 
 | 参数 | 说明 |
 | --- | --- |
-| `--suite` | 运行指定套件中匹配 `--platform` 的全部用例（与 `--case` 互斥，需配合 `--platform`） |
-| `--case` | 直接运行单个指定用例（与 `--suite` 互斥） |
-| `--platform` | 目标平台（`cpu` 或 `npu`）；使用 `--suite` 时必选，使用 `--case` 时可选校验 |
+| `--suite` | 必选，指定 `suites.py` 中已注册的套件名（如 `default_suite`） |
+| `--platform` | 必选，目标平台（`cpu` 或 `npu`），运行该套件下匹配此平台的全部用例 |
 
-### 按套件运行
-
-```bash
-# 运行 default_suite 下全部 NPU 用例
-python tests/integration_tests/run_test.py --suite default_suite --platform npu
-```
-
-### 运行单个用例
-
-#### CPU
+### CPU
 
 需自行准备好 CPU 运行环境：
 
 ```bash
-python tests/integration_tests/run_test.py --case qwen3_5_moe_sft_2cpu --platform cpu
+python tests/integration_tests/run_test.py --suite default_suite --platform cpu
 ```
 
-#### NPU
+### NPU
 
 `IntegrationTestWorkflow` 会自动调用仓库中 `scripts/runs/<model>/install_*_deps.sh` 安装框架依赖。
 
-`bailing_v3_sft_16npu` 需自行准备模型与数据，`config.yaml` 中的 `/models/Ling-3.0-tiny` 和 `/datasets/AM-Thinking-v1-Distilled/science.jsonl` 为示例路径；替换权重或数据后需重新生成并确认 golden 值。
+`bailing_v3/sft_16npu` 需自行准备模型与数据，`config.yaml` 中的 `/models/Ling-3.0-tiny` 和 `/datasets/AM-Thinking-v1-Distilled/science.jsonl` 为示例路径；替换权重或数据后需重新生成并确认 golden 值。
 
 ```bash
-python tests/integration_tests/run_test.py --case bailing_v3_sft_16npu --platform npu
+python tests/integration_tests/run_test.py --suite default_suite --platform npu
 ```
 
 数值回归通过后会输出 `Regression passed`。

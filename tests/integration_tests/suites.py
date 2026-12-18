@@ -1,18 +1,16 @@
-"""Integration test case definitions, TestSuite container, and suite registry."""
+"""Integration test case catalog, suite models, and suite registrations."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from tests.integration_tests.scripts.metrics_comparer import Metrics, MetricTolerance
+from tests.integration_tests.metrics_comparer import Metrics, MetricTolerance
 
 
 @dataclass(frozen=True)
 class TestCase:
-    """Metadata, path, and evaluation criteria for a single integration test case."""
+    """Path, runtime metadata, and evaluation criteria for a single integration test case."""
 
-    name: str
-    descr: str
     path: str
     framework: str
     mode: str = "train"
@@ -35,7 +33,7 @@ class TestSuite:
         for case in self.cases:
             if case.platform != platform:
                 print(
-                    f"Skip {case.name}: case platform is {case.platform}, "
+                    f"Skip {case.path}: case platform is {case.platform}, "
                     f"target platform is {platform}",
                     flush=True,
                 )
@@ -63,29 +61,10 @@ def get_test_suite(name: str) -> TestSuite:
     return _SUITE_REGISTRY[name]
 
 
-def list_case_names() -> list[str]:
-    """Return sorted names of all unique test cases across registered suites."""
-    names = {
-        case.name
-        for suite in _SUITE_REGISTRY.values()
-        for case in suite.cases
-    }
-    return sorted(names)
+class TestCaseCatalog:
+    """Central catalog of reusable integration test cases."""
 
-
-def get_test_case(name: str) -> TestCase:
-    """Return the first registered ``TestCase`` matching ``name``."""
-    for suite in _SUITE_REGISTRY.values():
-        for case in suite.cases:
-            if case.name == name:
-                return case
-    raise KeyError(name)
-
-
-DEFAULT_SUITE_CASES: list[TestCase] = [
-    TestCase(
-        name="bailing_v3_sft_16npu",
-        descr="Bailing V3 tiny pretrained SFT on 16 NPUs",
+    BAILING_V3_SFT_16NPU = TestCase(
         path="bailing_v3/sft_16npu",
         framework="swift",
         mode="train",
@@ -96,10 +75,9 @@ DEFAULT_SUITE_CASES: list[TestCase] = [
             loss=MetricTolerance(atol=1.0e-5, rtol=1.0e-3),
             grad_norm=MetricTolerance(atol=1.0e-5, rtol=0.1),
         ),
-    ),
-    TestCase(
-        name="qwen3_5_moe_sft_2npu",
-        descr="Qwen3.5-MoE VL-template SFT on 2 NPUs",
+    )
+
+    QWEN3_5_MOE_SFT_2NPU = TestCase(
         path="qwen3_5_moe/sft_2npu",
         framework="llamafactory",
         mode="train",
@@ -110,10 +88,9 @@ DEFAULT_SUITE_CASES: list[TestCase] = [
             loss=MetricTolerance(atol=1.0e-5, rtol=1.0e-3),
             grad_norm=MetricTolerance(atol=1.0e-5, rtol=1.0e-3),
         ),
-    ),
-    TestCase(
-        name="qwen3_5_moe_sft_2cpu",
-        descr="Qwen3.5-MoE VL-template SFT on 2 CPU ranks",
+    )
+
+    QWEN3_5_MOE_SFT_2CPU = TestCase(
         path="qwen3_5_moe/sft_2cpu",
         framework="swift",
         mode="train",
@@ -124,7 +101,18 @@ DEFAULT_SUITE_CASES: list[TestCase] = [
             loss=MetricTolerance(atol=0.0, rtol=0.0),
             grad_norm=MetricTolerance(atol=0.0, rtol=0.0),
         ),
-    ),
+    )
+
+
+DEFAULT_SUITE: list[TestCase] = [
+    TestCaseCatalog.BAILING_V3_SFT_16NPU,
+    TestCaseCatalog.QWEN3_5_MOE_SFT_2NPU,
+    TestCaseCatalog.QWEN3_5_MOE_SFT_2CPU,
 ]
 
-register_suite(TestSuite(name="default_suite", cases=DEFAULT_SUITE_CASES))
+register_suite(
+    TestSuite(
+        name="default_suite",
+        cases=DEFAULT_SUITE,
+    )
+)

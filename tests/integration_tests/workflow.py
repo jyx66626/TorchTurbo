@@ -10,16 +10,18 @@ import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from tests.integration_tests.scripts.checkpoint_generator import (
+from tests.integration_tests.checkpoint_generator import (
     INDEX_FILENAME,
     CheckpointGenerator,
 )
-from tests.integration_tests.scripts.metrics_comparer import MetricsComparer
-from tests.integration_tests.test_suite.test_suite import TestCase, TestSuite
+from tests.integration_tests.metrics_comparer import MetricsComparer
 
-INTEGRATION_ROOT = Path(__file__).resolve().parents[1]
+if TYPE_CHECKING:
+    from tests.integration_tests.suites import TestCase, TestSuite
+
+INTEGRATION_ROOT = Path(__file__).resolve().parent
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,6 @@ class CaseConfig:
             "ENGINE_CONFIG": self.engine_config,
             "LAUNCH_ARGS": self.launch_args,
             "ENV_VARS": self.env_vars,
-            "NAME": case.name,
             "PATH": case.path,
             "FRAMEWORK": case.framework,
             "MODE": case.mode,
@@ -127,7 +128,7 @@ class IntegrationTestWorkflow:
         """Execute a single ``TestCase`` in an isolated output directory."""
         import yaml
 
-        print(f"\n===== {case.descr} ({case.name}) =====", flush=True)
+        print(f"\n===== {case.path} =====", flush=True)
         case_dir = INTEGRATION_ROOT / "test_cases" / case.path
         config_path = case_dir / "config.yaml"
         golden_path = case_dir / f"golden_values_{case.platform}.json"
@@ -139,7 +140,7 @@ class IntegrationTestWorkflow:
 
         snapshot = config.to_snapshot(case)
         timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        run_dir = INTEGRATION_ROOT / "outputs" / case.name / timestamp
+        run_dir = INTEGRATION_ROOT / "outputs" / case.path / timestamp
         run_dir.mkdir(parents=True, exist_ok=False)
         (run_dir / "config.yaml").write_text(
             yaml.safe_dump(snapshot, sort_keys=False),
@@ -188,7 +189,7 @@ class IntegrationTestWorkflow:
         if case.compare or config.update_golden:
             if case.metrics is None:
                 raise ValueError(
-                    f"Case {case.name!r} requires Metrics to compare or update golden"
+                    f"Case {case.path!r} requires Metrics to compare or update golden"
                 )
             self.metrics_comparer.compare_run(
                 run_dir=run_dir,
