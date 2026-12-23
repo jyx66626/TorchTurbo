@@ -1,0 +1,26 @@
+scripts/runs/config_example.yaml
+  h_5b1674618f0d37 63-68
+src/torchturbo/engine/__init__.py
+  h_5b1674618f0d37 56,112
+src/torchturbo/engine/args.py
+  h_5b1674618f0d37 178,317-327
+src/torchturbo/engine/config.py
+  h_5b1674618f0d37 31,374-385,667-669,745-746,848-850,886,932,1191,1314-1318
+src/torchturbo/engine/core.py
+  h_5b1674618f0d37 37-41,208
+src/torchturbo/runtime/__init__.py
+  h_5b1674618f0d37 4-10,29-33
+src/torchturbo/runtime/numa.py
+  h_5b1674618f0d37 1-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "661cf42231962f6ffa97e89c1c502d89af04cfc1",
+  "prompts": {},
+  "humans": {
+    "h_5b1674618f0d37": {
+      "author": "jyx66626 <jyx66626@gmail.com>"
+    }
+  }
+}

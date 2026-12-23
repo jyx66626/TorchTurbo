@@ -1,0 +1,51 @@
+src/torchturbo/engine/__init__.py
+  h_5b1674618f0d37 56,112
+scripts/runs/config_example.yaml
+  s_d7cfdd38c3c201::t_d52da47efc34a0 65,67
+  h_5b1674618f0d37 63-64,66,68
+src/torchturbo/engine/core.py
+  s_d7cfdd38c3c201::t_7ad6e2eb2682bc 39,208
+  h_5b1674618f0d37 37-38,40-41
+src/torchturbo/engine/args.py
+  s_d7cfdd38c3c201::t_43671718341697 323,325-326
+  h_5b1674618f0d37 178,317-322,324,327
+src/torchturbo/runtime/numa.py
+  h_5b1674618f0d37 1-20,22-29,31-34,36-50,82-106,108-122,124-180,182,184-187
+  s_d7cfdd38c3c201::t_a6d53cc10b969c 21,30,35,51-54,56,58-67,70-71,75,123,181,183,188-198
+  s_d7cfdd38c3c201::t_82fb51c9cbb97d 55,57,68-69,72-74,77-81,107
+  s_d7cfdd38c3c201::t_742adce128784d 76
+src/torchturbo/engine/config.py
+  h_5b1674618f0d37 31,374-385,667-669,745-746,848-850,886,932,1191,1314-1318
+src/torchturbo/runtime/__init__.py
+  h_5b1674618f0d37 4-8,27-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "dd9ad101c8019b2853f1f0ed906b3076b319c86d",
+  "prompts": {},
+  "humans": {
+    "h_5b1674618f0d37": {
+      "author": "jyx66626 <jyx66626@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_d7cfdd38c3c201": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "09933b6b-5427-47bb-837a-80260c9260c6",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_2e8993fd80d523": 48,
+    "t_43671718341697": 48,
+    "t_7ad6e2eb2682bc": 48,
+    "t_7f7b7460b6e204": 50,
+    "t_82fb51c9cbb97d": 50,
+    "t_a6d53cc10b969c": 48,
+    "t_d52da47efc34a0": 48
+  }
+}
