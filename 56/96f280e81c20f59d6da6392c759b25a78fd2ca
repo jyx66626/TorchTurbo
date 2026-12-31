@@ -1,0 +1,137 @@
+tests/unit_tests/models/deepseek_v4/test_mtp_router_padding.py
+  s_ce6fd195919fdf::t_4c4f323440cc33 150-155
+  s_ce6fd195919fdf::t_5a5deff632310e 16,96-103,178-188,191-192,201-202,207
+  s_ce6fd195919fdf::t_bc89b343a7137b 95,177
+tests/unit_tests/models/modules/attention/gdn/test_model_adapters.py
+  s_9364020a55d137::t_edc03f51f1d3e9 45
+src/torchturbo/models/qwen3_5/model.py
+  s_9364020a55d137::t_e94a6b7270e356 16-19,128-136
+src/torchturbo/models/deepseek_v4/model.py
+  s_ce6fd195919fdf::t_9cf12561705e13 30-34,161-177
+  s_ce6fd195919fdf::t_bc7f2327e156c9 14-17,85,139-152,289-291
+  s_ce6fd195919fdf::t_34cbeae58e7138 153
+tests/unit_tests/models/qwen3_5_moe/test_chunked_loss_contract.py
+  s_9364020a55d137::t_82ab0d5c1c4b6c 90-94
+  s_9364020a55d137::t_205272cb320553 21-24,36,99-100
+tests/unit_tests/models/deepseek_v4/test_chunked_loss_contract.py
+  s_ce6fd195919fdf::t_36143d590e96a7 11,37
+tests/unit_tests/models/bailing_hybrid/test_packed_attention_mask.py
+  s_2c248a07f920af::t_1dda92872f8233 160-163,166,172
+src/torchturbo/models/qwen3_5/modeling_qwen3_5.py
+  s_9364020a55d137::t_9731f5df2c45f6 46,974,977-978,982-989,992-993,1004,2063-2066,2070,2073
+  s_9364020a55d137::t_4db80c013f8460 2067
+  s_9364020a55d137::t_c6193c61b41534 2074
+src/torchturbo/models/deepseek_v4/mtp.py
+  s_ce6fd195919fdf::t_68602e936f4f35 552
+  s_ce6fd195919fdf::t_8c326f4c2f055d 687-688,696
+  s_ce6fd195919fdf::t_cde0e8c1f70d68 510-547,551,579-580,605,667-668,695,697
+src/torchturbo/models/qwen3_5_moe/modeling_qwen3_5_moe.py
+  s_9364020a55d137::t_19242fe4936d03 1439-1442,1444-1445,1447,1450-1453,1457-1458,1530,1533-1534,1538-1545,1548-1549,1560,2405-2408,2410,2412,2415
+  s_9364020a55d137::t_58b4e078ca779a 1443,1446,1448-1449,1454-1456,2409
+  s_9364020a55d137::t_dd7c72243b6374 2416
+src/torchturbo/models/qwen3_5_moe/model.py
+  s_9364020a55d137::t_d2077fc29723b5 16-19,288-296
+tests/unit_tests/models/qwen3_5/test_mtp.py
+  s_9364020a55d137::t_5fb54fb169f20a 22,242-258,261-262,268-271,273-275,281-286,299,301,303
+  s_9364020a55d137::t_5ccb1d5c8eea52 78-87
+tests/unit_tests/models/bailing_hybrid/test_chunked_loss_contract.py
+  s_9364020a55d137::t_8f4856072c2562 55-58
+  s_2c248a07f920af::t_f04c5b42f92cfb 43
+src/torchturbo/models/qwen3_5_moe_text/modeling_qwen3_5_moe_text.py
+  s_9364020a55d137::t_f1eba2126b81a8 91
+  s_9364020a55d137::t_60a857e68f5eec 14,87-90,92,94,97-98
+src/torchturbo/models/bailing_hybrid/modeling_bailing_moe_v3.py
+  s_c8b8df92a0c1c1::t_3abc1bf4877120 139-142,144,153-155,161-164,1387,1543
+  s_c8b8df92a0c1c1::t_2a4e3b1de07eff 147,152
+  s_9364020a55d137::t_4d0d1106e7728e 1544
+  s_9364020a55d137::t_b83a37bc805719 145
+  s_9364020a55d137::t_cb6a683e7fccb9 143,146,148-151,156-160,1702
+  s_2c248a07f920af::t_3b23df283be405 1693-1701,1703,1716
+src/torchturbo/models/qwen3_5_moe_text/model.py
+  s_9364020a55d137::t_17e10061653a08 8,13-16,35-45,71-80
+src/torchturbo/models/bailing_hybrid/model.py
+  s_c8b8df92a0c1c1::t_9b89bfa5b37c89 8,13,61-66,68-74
+  s_2c248a07f920af::t_8daa0ca1db7a1d 67
+  s_c8b8df92a0c1c1::t_fe7fa04716419e 75
+tests/unit_tests/models/deepseek_v4/test_packed_inputs.py
+  s_ce6fd195919fdf::t_f6ef101c970320 12,65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "5696f280e81c20f59d6da6392c759b25a78fd2ca",
+  "prompts": {},
+  "sessions": {
+    "s_2c248a07f920af": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "1e320344-4ac7-416d-b66e-f71ac262d9b7",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": "jyx66626 <jyx66626@gmail.com>"
+    },
+    "s_9364020a55d137": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "c47018cb-044e-47a2-a52d-41fc74ef2407",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": "jyx66626 <jyx66626@gmail.com>"
+    },
+    "s_c8b8df92a0c1c1": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "9d6e6d5b-9192-4118-8391-7d5453756f30",
+        "model": "gemini-helium-high"
+      },
+      "human_author": "jyx66626 <jyx66626@gmail.com>"
+    },
+    "s_ce6fd195919fdf": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "6b29d45c-a5f5-4541-9571-4b4f5cff26cd",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_17e10061653a08": 2,
+    "t_19242fe4936d03": 2,
+    "t_1dda92872f8233": 6,
+    "t_205272cb320553": 2,
+    "t_2a4e3b1de07eff": 6,
+    "t_36143d590e96a7": 11,
+    "t_3abc1bf4877120": 4,
+    "t_3b23df283be405": 5,
+    "t_4c4f323440cc33": 4,
+    "t_4d0d1106e7728e": 14,
+    "t_4db80c013f8460": 23,
+    "t_58b4e078ca779a": 23,
+    "t_5a5deff632310e": 4,
+    "t_5ccb1d5c8eea52": 23,
+    "t_5fb54fb169f20a": 2,
+    "t_60a857e68f5eec": 2,
+    "t_68602e936f4f35": 43,
+    "t_82ab0d5c1c4b6c": 23,
+    "t_8c326f4c2f055d": 21,
+    "t_8daa0ca1db7a1d": 5,
+    "t_8f4856072c2562": 25,
+    "t_9731f5df2c45f6": 2,
+    "t_9b89bfa5b37c89": 4,
+    "t_9cf12561705e13": 14,
+    "t_b83a37bc805719": 20,
+    "t_bc7f2327e156c9": 11,
+    "t_bc89b343a7137b": 11,
+    "t_c6193c61b41534": 11,
+    "t_cb6a683e7fccb9": 25,
+    "t_cde0e8c1f70d68": 11,
+    "t_d2077fc29723b5": 2,
+    "t_dd7c72243b6374": 11,
+    "t_e94a6b7270e356": 2,
+    "t_edc03f51f1d3e9": 2,
+    "t_f04c5b42f92cfb": 6,
+    "t_f1eba2126b81a8": 23,
+    "t_f6ef101c970320": 11
+  }
+}

@@ -1,0 +1,23 @@
+src/torchturbo/engine/backends/fsdp2/optimizers/adamw.py
+  s_bf61fcb9a6c414::t_a279c6510b2ece 169-175
+  s_bf61fcb9a6c414::t_d2c89ab0f06627 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "62c45ac347e3414f446a590e0e80baf213705d42",
+  "prompts": {},
+  "sessions": {
+    "s_bf61fcb9a6c414": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "709dcbd0-65c5-4a25-b76a-dfd3a96d6aaa",
+        "model": "gemini-helium-high"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_a279c6510b2ece": 18
+  }
+}
